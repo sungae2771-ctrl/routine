@@ -57,7 +57,7 @@ body{padding-bottom:env(safe-area-inset-bottom)}
 #setup .fm{grid-template-columns:1fr}
 #setup p{margin:0 0 10px;font-size:14px;color:var(--mute)}
 </style>
-<div class="wrap" id="setup" hidden><section><h2>시트 연결 설정</h2><div class="note"><p>구글 시트 「앱연결」 탭의 <b>연결 코드</b>를 웹 앱 URL 칸에 통째로 붙여 넣으세요. 이 폰에만 저장돼요.</p><form class="fm" id="setupForm"><label class="full">연결 코드 또는 웹 앱 URL<input id="sUrl" inputmode="url" autocomplete="off" placeholder="https://script.google.com/macros/s/…/exec"></label><label class="full">비밀 키 (연결 코드를 넣었으면 비워 두세요)<input id="sKey" autocomplete="off"></label><button class="btn pri full">저장하고 연결 확인</button></form><div id="setupMsg" style="margin-top:8px;font-size:14px"></div></div></section></div>
+<div class="wrap" id="setup" hidden><section><h2>시트 연결 설정</h2><div class="note"><p>구글 시트 「앱연결」 탭의 <b>연결 코드</b>를 웹 앱 URL 칸에 통째로 붙여 넣으세요. 이 폰에만 저장돼요.</p><form class="fm" id="setupForm"><label class="full">연결 코드 또는 웹 앱 URL<input id="sUrl" inputmode="url" autocomplete="off" placeholder="https://script.google.com/macros/s/…/exec"></label><label class="full">비밀 키 (연결 코드를 넣었으면 비워 두세요)<input id="sKey" autocomplete="off"></label><button type="button" class="btn hot full" id="pasteBtn">복사한 연결 코드 붙여넣기</button><button class="btn pri full">저장하고 연결 확인</button></form><div id="setupMsg" style="margin-top:8px;font-size:14px"></div></div></section></div>
 <div class="wrap"><div id="bar"></div></div>
 <div class="wrap" id="dayWrap">
 <style>
@@ -438,13 +438,15 @@ $("mform").addEventListener("submit",e=>{
 });
 $("setupForm").addEventListener("submit",async e=>{
   e.preventDefault();let url=$("sUrl").value.trim(),key=$("sKey").value.trim();const msg=$("setupMsg");
-  if(url.includes("|")){const p=url.split("|");url=p[0].trim();key=p[1].trim()}
+  const both=(url+"|"+key).replace(/\s+/g,"");const mm=/(https:\/\/script\.google\.com\/macros\/s\/[^|\/]+\/exec)\|+([A-Za-z0-9]{16,})/.exec(both);
+  if(mm){url=mm[1];key=mm[2]}else{const k2=/\|([A-Za-z0-9]{16,})/.exec(both);if(k2)key=k2[1];const u2=/https:\/\/script\.google\.com\/macros\/s\/[^|\/]+\/exec/.exec(both);if(u2)url=u2[0]}
   if(!/^https:\/\/script\.google\.com\/macros\/s\/.+\/exec$/.test(url)){msg.textContent="URL은 https://script.google.com/macros/s/…/exec 모양이어야 해요.";return}
   if(!key){msg.textContent="비밀 키를 넣어 주세요.";return}
   API={url,key};ls.set("rt_api",API);msg.textContent="연결 확인 중…";S.err="";
   await sync();
   if(S.err){msg.textContent=S.err}else{msg.textContent="";$("setup").hidden=true;toast("시트와 연결됐어요")}
 });
+$("pasteBtn").addEventListener("click",async()=>{try{const t=await navigator.clipboard.readText();if(!t){$("setupMsg").textContent="복사된 내용이 없어요. 시트에서 연결 코드를 먼저 복사해 주세요.";return}$("sUrl").value=t.trim();$("sKey").value="";$("setupForm").requestSubmit()}catch(e){$("setupMsg").textContent="붙여넣기를 허용해 주세요. 안 되면 위 칸을 길게 눌러 붙여넣기 해 주세요."}});
 document.addEventListener("visibilitychange",()=>{if(!document.hidden){render();sync()}});
 window.addEventListener("online",sync);
 setInterval(tick,1000);
