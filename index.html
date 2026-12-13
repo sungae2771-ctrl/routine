@@ -1,0 +1,460 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="루틴">
+<meta name="theme-color" content="#1e3a2d">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" href="icon-192.png">
+<link rel="manifest" href="manifest.webmanifest">
+<title>루틴 타이머</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700;900&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#f4f8f1,#0f1a15);--card:light-dark(#fff,#16241d);--ink:light-dark(#1f3329,#e3eee6);--mute:light-dark(#5d7268,#9bb0a4);--line:light-dark(#dbe6d6,#26382e);--deep:#1e3a2d;--soft:light-dark(#dcead5,#21382b);--acc:#f26b38;--acc2:light-dark(#c94a1c,#ff8a5c)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Noto Sans KR",system-ui,sans-serif;overflow-x:clip;-webkit-tap-highlight-color:transparent}
+button,input,select{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+.wrap{max-width:560px;margin:0 auto;padding:0 16px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+#hero{background:var(--deep);color:#f1f7ee;padding:4px 0 26px;margin-top:22px}
+#topbar{background:var(--deep);color:#b9d2c1;padding-top:env(safe-area-inset-top)}
+body{padding-bottom:env(safe-area-inset-bottom)}
+#gear{background:none;border:0;color:#b9d2c1;font-size:20px;min-width:44px;min-height:44px}
+#topbar .top{display:flex;justify-content:space-between;align-items:center;font-size:14px}
+#topbar h1{font-size:15px;font-weight:700;margin:0;color:#f1f7ee}
+#dayWrap section{margin-top:16px}
+#stat{font-size:12px;display:flex;align-items:center;gap:6px}
+#stat i{width:8px;height:8px;border-radius:50%;background:#8aa596;display:inline-block}
+#stat.ok i{background:#7ee08f}#stat.bad i{background:var(--acc)}
+#face{text-align:center;padding:26px 0 8px}
+#cur{font-size:20px;font-weight:700;min-height:30px}
+#clock{font-size:clamp(56px,19vw,96px);font-weight:900;line-height:1.05;letter-spacing:-1px;font-variant-numeric:tabular-nums;margin:6px 0}
+#clock.idle{color:#5f806e}
+#since{font-size:14px;color:#b9d2c1;min-height:21px}
+#run{display:flex;gap:10px;justify-content:center;margin-top:18px}
+#stop{min-height:60px;min-width:200px;border:0;border-radius:30px;background:var(--acc);color:#fff;font-size:20px;font-weight:700;box-shadow:0 6px 18px rgba(0,0,0,.25)}
+#stop:disabled{background:#3a5a4a;color:#8fab9c;box-shadow:none}
+#discard{background:none;border:0;color:#b9d2c1;font-size:13px;text-decoration:underline;margin-top:10px;min-height:44px}
+#hero.on #clock{color:#fff}
+#hero.on #cur::before{content:"";display:inline-block;width:10px;height:10px;border-radius:50%;background:var(--acc);margin-right:8px;vertical-align:2px;animation:blink 1.2s infinite}
+@keyframes blink{50%{opacity:.25}}
+</style>
+<div id="topbar"><div class="wrap"><div class="top"><h1>루틴 타이머</h1><button id="stat" style="background:none;border:0;color:inherit;padding:0;min-height:44px"><i></i><span id="statT">시트 연결 확인 중</span></button><button id="gear" aria-label="연결 설정">⚙</button></div></div></div>
+<style>
+#setup .fm{grid-template-columns:1fr}
+#setup p{margin:0 0 10px;font-size:14px;color:var(--mute)}
+</style>
+<div class="wrap" id="setup" hidden><section><h2>시트 연결 설정</h2><div class="note"><p>구글 시트 「앱연결」 탭의 <b>연결 코드</b>를 웹 앱 URL 칸에 통째로 붙여 넣으세요. 이 폰에만 저장돼요.</p><form class="fm" id="setupForm"><label class="full">연결 코드 또는 웹 앱 URL<input id="sUrl" inputmode="url" autocomplete="off" placeholder="https://script.google.com/macros/s/…/exec"></label><label class="full">비밀 키 (연결 코드를 넣었으면 비워 두세요)<input id="sKey" autocomplete="off"></label><button class="btn pri full">저장하고 연결 확인</button></form><div id="setupMsg" style="margin-top:8px;font-size:14px"></div></div></section></div>
+<div class="wrap"><div id="bar"></div></div>
+<div class="wrap" id="dayWrap">
+<style>
+.dnav{display:flex;align-items:center;gap:4px;font-size:14px;font-weight:500;color:var(--mute)}
+.dnav button{width:44px;height:44px;border:0;background:none;font-size:22px;color:var(--ink);border-radius:50%}
+.dnav button:disabled{opacity:.25}
+#checks{display:grid;gap:8px}
+.ck{display:grid;grid-template-columns:minmax(0,1fr) auto auto;align-items:center;gap:8px;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:8px 8px 8px 14px;position:relative}
+.ck b{font-size:16px;font-weight:700;line-height:1.3}
+.ck small{display:block;font-size:12px;color:var(--mute);font-weight:400}
+.ck small.err{color:var(--acc2);font-weight:700}
+.ck .y,.ck .n{min-height:44px;min-width:76px;border-radius:22px;border:1px solid var(--line);background:var(--bg);font-size:15px;font-weight:500}
+.ck .y.sel{background:#2f7d46;border-color:#2f7d46;color:#fff;font-weight:700}
+.ck .n.sel{background:var(--acc);border-color:var(--acc);color:#fff;font-weight:700}
+.ck.done{border-color:#2f7d46}
+.ck .x{position:absolute;top:-8px;right:-8px;width:32px;height:32px;border-radius:50%;border:0;background:var(--ink);color:var(--bg);font-size:18px;line-height:32px;padding:0}
+#ckSum{font-size:14px;color:var(--mute);margin:-4px 0 10px}
+#ckSum b{color:var(--ink);font-size:20px;font-weight:900}
+.bd{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px;display:grid;gap:12px;margin-bottom:6px}
+.bd .r{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
+.bd label{display:grid;gap:4px;font-size:13px;color:var(--mute)}
+.bd input{min-height:48px;border:1px solid var(--line);border-radius:12px;padding:0 10px;background:var(--bg);color:var(--ink);font-size:18px;font-weight:700;font-variant-numeric:tabular-nums;width:100%}
+.bd .now{min-height:44px;border-radius:22px;border:0;font-weight:700;font-size:15px}
+.bd .moon{background:#24344f;color:#fff}.bd .sun{background:#f2b632;color:#3a2a00}
+.bd .res{display:flex;justify-content:space-between;align-items:baseline;border-top:1px solid var(--line);padding-top:10px;font-size:14px;color:var(--mute)}
+.bd .res b{font-size:24px;font-weight:900;color:var(--ink)}
+.bd .wt{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:end}
+.bd small{font-size:12px;color:var(--mute)}.bd small.err{color:var(--acc2);font-weight:700}
+#addItem select{min-height:44px;border:1px solid var(--line);border-radius:12px;padding:0 8px;background:var(--card);font-size:16px}
+</style>
+<section>
+ <h2>하루 기록 <span class="dnav"><button id="dPrev" aria-label="이전 날">‹</button><span id="ckDate"></span><button id="dNext" aria-label="다음 날">›</button></span></h2>
+ <div id="body"></div>
+ <h2 style="font-size:16px;margin-top:18px">체크</h2>
+ <div id="ckSum"></div>
+ <div id="checks"></div>
+</section>
+</div>
+<header id="hero">
+ <div class="wrap">
+  <div id="face" style="padding-top:18px">
+   <div id="cur">아래 항목을 누르면 시작해요</div>
+   <div id="clock" class="idle">00:00:00</div>
+   <div id="since"></div>
+   <div id="run"><button id="stop" disabled>종료하고 기록</button></div>
+   <button id="discard" hidden>기록하지 않고 취소</button>
+  </div>
+ </div>
+</header>
+
+<style>
+#bar{position:sticky;top:0;z-index:5}
+.note{margin:12px 0;padding:12px 14px;border-radius:14px;background:var(--card);border:1px solid var(--line);font-size:15px}
+.note.warn{border-color:var(--acc);}
+.note .row{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+.btn{min-height:44px;padding:0 16px;border-radius:22px;border:1px solid var(--line);background:var(--card);font-weight:500}
+.btn.pri{background:var(--deep);color:#fff;border-color:var(--deep)}
+.btn.hot{background:var(--acc);color:#fff;border-color:var(--acc)}
+#toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%) translateY(20px);opacity:0;visibility:hidden;background:var(--deep);color:#fff;padding:12px 20px;border-radius:24px;font-size:15px;transition:transform .25s;z-index:20;max-width:90vw}
+#toast.show{transform:translateX(-50%) translateY(0);opacity:1;visibility:visible}
+#toast{transition:transform .25s,opacity .25s,visibility .25s}
+</style>
+
+<div id="toast" role="status"></div>
+
+<style>
+section{margin:22px 0}
+h2{font-size:18px;font-weight:900;margin:0 0 10px;display:flex;justify-content:space-between;align-items:baseline}
+h2 small{font-size:13px;font-weight:500;color:var(--mute)}
+#items{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.it{position:relative;min-height:76px;border-radius:16px;border:1px solid var(--line);background:var(--card);text-align:left;padding:12px 14px;display:flex;flex-direction:column;justify-content:space-between}
+.it b{font-size:17px;font-weight:700;line-height:1.25}
+.it span{font-size:13px;color:var(--mute)}
+.it.on{background:var(--acc);border-color:var(--acc);color:#fff}
+.it.on span{color:#ffe6db}
+.it .x{position:absolute;top:-8px;right:-8px;width:32px;height:32px;border-radius:50%;border:0;background:var(--ink);color:var(--bg);font-size:18px;line-height:32px;padding:0}
+#addItem{display:flex;gap:8px;margin-top:10px}
+#addItem[hidden]{display:none}
+#addItem input{flex:1;min-height:44px;border:1px solid var(--line);border-radius:12px;padding:0 12px;background:var(--card);font-size:16px}
+</style>
+<main class="wrap">
+<section>
+ <h2>타이머 <small><button class="btn" id="edit" style="min-height:36px;font-size:13px">편집</button></small></h2>
+ <div id="items"></div>
+ <form id="addItem" hidden><input id="newName" maxlength="20" placeholder="새 항목 이름"><select id="newType" aria-label="종류"><option value="timer">타이머</option><option value="check">체크</option></select><button class="btn pri">추가</button></form>
+</section>
+
+
+<style>
+.sum{display:flex;align-items:baseline;gap:10px;margin-bottom:8px}
+.sum strong{font-size:34px;font-weight:900;font-variant-numeric:tabular-nums}
+.sum span{color:var(--mute);font-size:14px}
+ul.log{list-style:none;margin:0;padding:0;background:var(--card);border:1px solid var(--line);border-radius:16px}
+ul.log li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 12px;padding:12px 14px;border-top:1px solid var(--line)}
+ul.log li:first-child{border-top:0}
+ul.log .nm{font-weight:700}
+ul.log .tm{color:var(--mute);font-size:14px;font-variant-numeric:tabular-nums}
+ul.log .mn{grid-row:1/3;grid-column:2;align-self:center;font-weight:900;font-size:18px;font-variant-numeric:tabular-nums}
+ul.log .wait{color:var(--acc2);font-size:13px;font-weight:700}
+.empty{color:var(--mute);font-size:15px;padding:14px;background:var(--card);border:1px dashed var(--line);border-radius:16px}
+</style>
+<section>
+ <h2>오늘 <small id="todayLbl"></small></h2>
+ <div class="sum"><strong id="todayTot">0분</strong><span id="todayCnt"></span></div>
+ <div id="todayList"></div>
+</section>
+
+<style>
+.bars{display:grid;gap:10px;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px}
+.bar{display:grid;grid-template-columns:6.5em minmax(0,1fr) 4.2em;gap:10px;align-items:center;font-size:14px}
+.bar .tr{height:14px;border-radius:7px;background:var(--soft);overflow:hidden}
+.bar .fl{height:100%;background:var(--deep);border-radius:7px}
+:root{--fill:light-dark(#1e3a2d,#7fc596)}
+.bar .fl{background:var(--fill)}
+.bar .v{text-align:right;font-weight:700;font-variant-numeric:tabular-nums}
+.bar .n{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+</style>
+<section>
+ <h2>이번 주 <small id="weekLbl"></small></h2>
+ <div id="week"></div>
+</section>
+
+<style>
+details{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:0 14px}
+summary{min-height:52px;display:flex;align-items:center;font-weight:700;cursor:pointer}
+.fm{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;padding-bottom:14px}
+.fm label{display:grid;gap:4px;font-size:13px;color:var(--mute)}
+.fm .full{grid-column:1/-1}
+.fm input,.fm select{min-height:44px;border:1px solid var(--line);border-radius:12px;padding:0 10px;background:var(--bg);font-size:16px;color:var(--ink)}
+footer{font-size:13px;color:var(--mute);padding:8px 0 40px}
+footer a{color:var(--ink)}
+</style>
+<section>
+ <details id="manual">
+  <summary>타이머를 깜빡했을 때 직접 추가</summary>
+  <form class="fm" id="mform">
+   <label class="full">항목<select id="mItem"></select></label>
+   <label class="full">날짜<input type="date" id="mDate" required></label>
+   <label>시작<input type="time" id="mStart" required></label>
+   <label>종료<input type="time" id="mEnd" required></label>
+   <button class="btn pri full">시트에 저장</button>
+  </form>
+ </details>
+</section>
+<footer>
+ 기록은 구글 시트 「2026년 루틴달성표」의 <b>타이머기록</b> 탭에 쌓이고, <b>시간요약</b> 탭에서 달별·날짜별 합계를 볼 수 있어요. 취침·기상은 <b>수면기록</b>, 몸무게는 <b>몸무게기록</b> 탭에 들어가고 12월 루틴 탭의 기상·몸무게·전날 취침 칸에도 자동으로 보여요. 체크는 <b>체크기록</b> 탭에 done / didn't로 들어가고 <b>체크요약</b> 탭에 달성률이 나와요. 같은 날 다시 누르면 그 줄이 고쳐져요. 종료 시각이 자정을 넘겨도 시작한 날짜로 기록돼요.
+</footer>
+</main>
+
+<script>
+{
+const DEF_ITEMS=["운동","스트레칭","독서/공부","버정 영어","경제노트","부동산노트"];
+const DEF_CHECKS=["올리브유+레몬","계란","생수1병(출근)","무매","키즈노트","생수1병(퇴근)"];
+const DONE="done",DIDNT="didn't",LONG_MIN=180;
+const $=id=>document.getElementById(id);
+const pad=n=>String(n).padStart(2,"0");
+const ymd=d=>`${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
+const hm=d=>`${pad(d.getHours())}:${pad(d.getMinutes())}`;
+const dt=d=>`${ymd(d)} ${hm(d)}:${pad(d.getSeconds())}`;
+const DAYS="일월화수목금토";
+const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const mins=(a,b)=>Math.round((b-a)/60000);
+const fmtMin=m=>m>=60?`${Math.floor(m/60)}시간 ${m%60}분`:`${m}분`;
+const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
+const ls={get(k,f){try{const v=localStorage.getItem(k);return v?JSON.parse(v):f}catch(e){return f}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
+
+let API=ls.get("rt_api",null);
+let S={items:ls.get("rt_items",DEF_ITEMS),checks:ls.get("rt_checks",DEF_CHECKS),active:ls.get("rt_active",null),
+  outbox:ls.get("rt_outbox",[]),data:ls.get("rt_data",{timer:[],check:[],sleep:[],weight:[]}),
+  cfgDirty:ls.get("rt_cfgdirty",false),editing:false,cday:0,syncing:false,lastOk:ls.get("rt_lastok",""),err:""};
+let confirmFor=null;
+const save=()=>{ls.set("rt_items",S.items);ls.set("rt_checks",S.checks);ls.set("rt_active",S.active);ls.set("rt_outbox",S.outbox);ls.set("rt_data",S.data);ls.set("rt_cfgdirty",S.cfgDirty);ls.set("rt_lastok",S.lastOk)};
+
+/* ---------- sync with Apps Script ---------- */
+function enqueue(op){op.id=op.id||uid();S.outbox.push(op);save();render();kick()}
+let kickT;function kick(){clearTimeout(kickT);kickT=setTimeout(sync,300)}
+async function sync(){
+  if(!API||S.syncing) return;
+  S.syncing=true;renderStat();
+  const ops=S.outbox.slice(),body={key:API.key,ops,read:true};
+  if(S.cfgDirty) body.config={items:S.items,checks:S.checks};
+  const ctl=new AbortController(),to=setTimeout(()=>ctl.abort(),25000);
+  try{
+    const r=await fetch(API.url,{method:"POST",headers:{"Content-Type":"text/plain;charset=utf-8"},body:JSON.stringify(body),signal:ctl.signal,redirect:"follow"});
+    const j=await r.json();
+    if(!j.ok) throw new Error(j.error==="bad_key"?"비밀 키가 맞지 않아요. ⚙에서 확인해 주세요.":"시트 오류: "+j.error);
+    const done=new Set(j.done||[]);
+    S.outbox=S.outbox.filter(o=>!done.has(o.id));
+    if(body.config) S.cfgDirty=false;
+    const d=j.data;
+    if(d){
+      S.data={timer:d.timer||[],check:d.check||[],sleep:d.sleep||[],weight:d.weight||[]};
+      if(d.config&&!S.cfgDirty){if(Array.isArray(d.config.items))S.items=d.config.items;if(Array.isArray(d.config.checks))S.checks=d.config.checks}
+      if(!S.outbox.some(o=>o.type==="active")) S.active=d.active||null;
+    }
+    S.err="";S.lastOk=hm(new Date());
+  }catch(e){
+    S.err=e.name==="AbortError"?"응답이 늦어요. 잠시 후 다시 시도할게요.":(e.message&&!/fetch|network|load/i.test(e.message)?e.message:"인터넷 연결을 확인해 주세요. 기록은 폰에 보관 중이에요.");
+  }finally{clearTimeout(to);S.syncing=false;save();render();if(!S.err&&S.outbox.length) kick()}
+}
+
+/* ---------- derived values ---------- */
+const lastOp=(pred)=>{for(let i=S.outbox.length-1;i>=0;i--) if(pred(S.outbox[i])) return S.outbox[i];return null};
+function checkVal(d,item){const o=lastOp(o=>o.type==="check"&&o.date===d&&o.item===item);if(o) return o.v;const r=S.data.check.filter(x=>x.date===d&&x.item===item).pop();return r?r.v:""}
+function bodyVal(kind,d,f){const o=lastOp(o=>o.type===kind&&o.date===d&&f in o.fields);if(o) return {v:o.fields[f],pend:true};const r=S.data[kind].filter(x=>x.date===d).pop();return {v:r?r[f]:"",pend:false}}
+const tOnly=v=>{if(!v) return "";const m=/(\d{1,2}):(\d{2})(?::\d{2})?$/.exec(String(v).trim());return m?pad(+m[1])+":"+m[2]:""};
+function sleepHours(b,w){b=tOnly(b);w=tOnly(w);if(!b||!w) return null;const[bh,bm]=b.split(":").map(Number),[wh,wm]=w.split(":").map(Number);let m=(wh*60+wm)-(bh*60+bm);if(m<=0)m+=1440;return Math.round(m/6)/10}
+function timerRows(from,to){
+  const rows=S.data.timer.filter(r=>r.date>=from&&r.date<=to).map(r=>({...r}));
+  for(const o of S.outbox) if(o.type==="timer"&&o.date>=from&&o.date<=to) rows.push({date:o.date,item:o.item,s:o.start.slice(11,16),e:o.end.slice(11,16),m:o.min,pend:true});
+  return rows.sort((a,b)=>(a.date+a.s)<(b.date+b.s)?-1:1);
+}
+function ckDate(){const d=new Date();d.setDate(d.getDate()+S.cday);return d}
+
+/* ---------- actions ---------- */
+function setActive(v){S.active=v;enqueue({type:"active",v})}
+function start(item){confirmFor=null;setActive({item,start:Date.now()})}
+function stop(endAt){
+  const a=S.active;if(!a) return;
+  const end=endAt||Date.now(),s=new Date(a.start),e=new Date(end);
+  confirmFor=null;
+  if(end-a.start<60000){setActive(null);toast("1분 미만이라 기록하지 않았어요");return}
+  S.active=null;
+  enqueue({type:"active",v:null});
+  enqueue({type:"timer",date:ymd(s),item:a.item,start:dt(s),end:dt(e),min:mins(a.start,end)});
+  toast(`${a.item} ${fmtMin(mins(a.start,end))} 기록했어요`);
+}
+function askStop(){const a=S.active;if(!a) return;if(mins(a.start,Date.now())>=LONG_MIN){confirmFor={kind:"long"};render();return}stop()}
+function setCheck(item,v){const d=ymd(ckDate());if(checkVal(d,item)===v) v="";enqueue({type:"check",date:d,item,v,t:dt(new Date())})}
+function setBody(kind,d,fields){enqueue({type:kind,date:d,fields})}
+function setConfig(){S.cfgDirty=true;save();render();kick()}
+
+/* ---------- UI ---------- */
+let toastT;function toast(t){const el=$("toast");el.textContent=t;el.classList.add("show");clearTimeout(toastT);toastT=setTimeout(()=>el.classList.remove("show"),2600)}
+function renderStat(){
+  const st=$("stat"),n=S.outbox.length;
+  if(!API){st.className="bad";$("statT").textContent="연결 설정 필요";return}
+  if(S.syncing){st.className="";$("statT").textContent="저장 중…";return}
+  if(S.err){st.className="bad";$("statT").textContent=n?`저장 대기 ${n}건`:"연결 안 됨";return}
+  st.className=n?"":"ok";$("statT").textContent=n?`저장 대기 ${n}건`:`시트 연결됨 · ${S.lastOk}`;
+}
+function renderBar(){
+  const b=$("bar"),c=confirmFor;b.innerHTML="";
+  if(c&&c.kind==="switch"&&S.active){
+    b.innerHTML=`<div class="note">지금 <b>${esc(S.active.item)}</b> ${fmtMin(mins(S.active.start,Date.now()))} 기록하고, <b>${esc(c.item)}</b> 시작할까요?<div class="row"><button class="btn hot" data-a="sw">기록하고 시작</button><button class="btn" data-a="x">취소</button></div></div>`;
+  }else if(c&&c.kind==="long"&&S.active){
+    b.innerHTML=`<div class="note warn"><b>${fmtMin(mins(S.active.start,Date.now()))}</b> 지났어요. 끄는 걸 잊었다면 실제로 끝낸 시각을 넣어 주세요.<div class="row"><input type="time" id="realEnd" value="${hm(new Date())}" style="min-height:44px;border:1px solid var(--line);border-radius:12px;padding:0 10px;font-size:16px;background:var(--bg);color:var(--ink)"><button class="btn pri" data-a="fixend">이 시각으로 기록</button><button class="btn" data-a="asis">그대로 기록</button><button class="btn" data-a="x">취소</button></div></div>`;
+  }else if(c&&c.kind==="discard"&&S.active){
+    b.innerHTML=`<div class="note warn">진행 중인 <b>${esc(S.active.item)}</b> 타이머를 기록 없이 지울까요?<div class="row"><button class="btn hot" data-a="del">지우기</button><button class="btn" data-a="x">계속하기</button></div></div>`;
+  }else if(S.err){
+    b.innerHTML=`<div class="note warn">${esc(S.err)}<div class="row"><button class="btn pri" data-a="retry">다시 저장</button></div></div>`;
+  }
+}
+function renderHero(){
+  const a=S.active,on=!!a;
+  $("hero").classList.toggle("on",on);$("stop").disabled=!on;$("discard").hidden=!on;
+  $("cur").textContent=on?a.item:"아래 항목을 누르면 시작해요";
+  $("since").textContent=on?`${hm(new Date(a.start))}에 시작`:"";tick();
+}
+function tick(){
+  const a=S.active,c=$("clock");
+  if(!a){c.textContent="00:00:00";c.className="idle";document.title="루틴 타이머";return}
+  const s=Math.max(0,Math.floor((Date.now()-a.start)/1000)),t=`${pad(Math.floor(s/3600))}:${pad(Math.floor(s/60)%60)}:${pad(s%60)}`;
+  c.textContent=t;c.className="";document.title=`${t} ${a.item}`;
+}
+function renderItems(){
+  const d=ymd(new Date()),per={};
+  for(const r of timerRows(d,d)) per[r.item]=(per[r.item]||0)+r.m;
+  const a=S.active;
+  $("items").innerHTML=S.items.map((n,i)=>{const on=a&&a.item===n;return `<button class="it${on?" on":""}" data-i="${i}"><b>${esc(n)}</b><span>${on?"진행 중":per[n]?`오늘 ${fmtMin(per[n])}`:"오늘 기록 없음"}</span>${S.editing?`<span class="x" data-del="${i}" role="button" aria-label="${esc(n)} 삭제">×</span>`:""}</button>`}).join("");
+  $("addItem").hidden=!S.editing;$("edit").textContent=S.editing?"완료":"편집";
+  $("mItem").innerHTML=S.items.map(n=>`<option>${esc(n)}</option>`).join("");
+}
+function renderBody(){
+  const el=$("body");if(el.contains(document.activeElement)) return;
+  const dd=ckDate(),d=ymd(dd),prev=new Date(dd);prev.setDate(dd.getDate()-1);
+  const bed=bodyVal("sleep",d,"B"),wake=bodyVal("sleep",d,"C"),wt=bodyVal("weight",d,"B"),h=sleepHours(bed.v,wake.v);
+  const tn=new Date();tn.setDate(tn.getDate()+1);const tonight=S.cday===0?tOnly(bodyVal("sleep",ymd(tn),"B").v):"";
+  el.innerHTML=`<div class="bd">
+   <div class="r"><label>취침 (${prev.getMonth()+1}/${prev.getDate()} 밤)<input type="time" id="bBed" value="${esc(tOnly(bed.v))}"></label>
+   <label>기상 (${dd.getMonth()+1}/${dd.getDate()} 아침)<input type="time" id="bWake" value="${esc(tOnly(wake.v))}"></label></div>
+   ${S.cday===0?`<div class="r"><button class="now moon" data-b="sleep">지금 잘게요</button><button class="now sun" data-b="wake">지금 일어났어요</button></div>`:""}
+   ${bed.pend||wake.pend?`<small>저장 대기 중 · 연결되면 시트에 들어가요</small>`:""}
+   <div class="res"><span>수면 시간${tonight?` · 오늘 밤 취침 ${esc(tonight)} 기록됨`:""}</span><b>${h==null?"–":h+"시간"}</b></div>
+   <div class="wt"><label>몸무게 (kg)<input type="number" inputmode="decimal" step="0.01" min="20" max="200" id="bWt" placeholder="예: 54.30" value="${esc(wt.v)}"></label><button class="btn pri" data-b="wt" style="min-height:48px">저장</button></div>
+   ${wt.pend?`<small>저장 대기 중</small>`:""}</div>`;
+}
+function renderChecks(){
+  const dd=ckDate(),d=ymd(dd);
+  $("ckDate").textContent=(S.cday===0?"오늘 ":S.cday===-1?"어제 ":"")+`${dd.getMonth()+1}/${dd.getDate()} (${DAYS[dd.getDay()]})`;
+  $("dPrev").disabled=S.cday<=-6;$("dNext").disabled=S.cday>=0;
+  let nd=0;
+  $("checks").innerHTML=S.checks.map((n,i)=>{const v=checkVal(d,n),pend=!!lastOp(o=>o.type==="check"&&o.date===d&&o.item===n);if(v===DONE)nd++;
+    return `<div class="ck${v===DONE?" done":""}"><span><b>${esc(n)}</b><small>${pend?"저장 대기 중":v?`시트에 ${v}`:"아직 안 눌렀어요"}</small></span><button class="y${v===DONE?" sel":""}" data-ck="${i}" data-v="${DONE}" aria-pressed="${v===DONE}">했어요</button><button class="n${v===DIDNT?" sel":""}" data-ck="${i}" data-v="${DIDNT}" aria-pressed="${v===DIDNT}">못 했어요</button>${S.editing?`<button class="x" data-cdel="${i}" aria-label="${esc(n)} 삭제">×</button>`:""}</div>`}).join("")||`<div class="empty">편집에서 체크 항목을 추가해 보세요.</div>`;
+  $("ckSum").innerHTML=S.checks.length?`<b>${nd}</b> / ${S.checks.length} 했어요`:"";
+}
+function renderToday(){
+  const now=new Date(),d=ymd(now),tr=timerRows(d,d),tot=tr.reduce((s,r)=>s+r.m,0);
+  $("todayLbl").textContent=`${now.getMonth()+1}월 ${now.getDate()}일 (${DAYS[now.getDay()]})`;
+  $("todayTot").textContent=fmtMin(tot);$("todayCnt").textContent=tr.length?`${tr.length}회 기록`:"";
+  $("todayList").innerHTML=tr.length?`<ul class="log">${tr.map(r=>`<li><span class="nm">${esc(r.item)}</span><span class="mn">${r.m}분</span><span class="tm">${esc(r.s)} – ${esc(r.e)}${r.pend?` · <span class="wait">저장 대기</span>`:""}</span></li>`).join("")}</ul>`:`<div class="empty">아직 오늘 타이머 기록이 없어요.</div>`;
+}
+function renderWeek(){
+  const now=new Date(),mon=new Date(now);mon.setDate(now.getDate()-((now.getDay()+6)%7));
+  const from=ymd(mon),to=ymd(now),days=((now.getDay()+6)%7)+1;
+  $("weekLbl").textContent=`${mon.getMonth()+1}/${mon.getDate()}부터`;
+  const per={};for(const r of timerRows(from,to)) per[r.item]=(per[r.item]||0)+r.m;
+  const list=Object.entries(per).sort((a,b)=>b[1]-a[1]);
+  const sl=[],ws=[],ck=S.checks.map(n=>[n,0]);
+  for(let i=0;i<days;i++){const x=new Date(mon);x.setDate(mon.getDate()+i);const d=ymd(x);
+    const h=sleepHours(bodyVal("sleep",d,"B").v,bodyVal("sleep",d,"C").v);if(h!=null)sl.push(h);
+    const w=parseFloat(bodyVal("weight",d,"B").v);if(w>0)ws.push(w);
+    ck.forEach(c=>{if(checkVal(d,c[0])===DONE)c[1]++})}
+  const avg=a=>a.reduce((x,y)=>x+y,0)/a.length;
+  const bs=`<div class="bars" style="grid-template-columns:minmax(0,1fr) minmax(0,1fr)"><div><small style="color:var(--mute)">평균 수면 (${sl.length}일)</small><div style="font-size:24px;font-weight:900">${sl.length?avg(sl).toFixed(1)+"시간":"–"}</div></div><div><small style="color:var(--mute)">평균 몸무게 (${ws.length}일)</small><div style="font-size:24px;font-weight:900">${ws.length?avg(ws).toFixed(2)+"kg":"–"}</div></div></div>`;
+  const tm=list.length?`<div class="bars" style="margin-top:12px">${list.map(([n,m])=>`<div class="bar"><span class="n">${esc(n)}</span><span class="tr"><span class="fl" style="display:block;width:${Math.max(3,m/(list[0][1]||1)*100)}%"></span></span><span class="v">${m>=60?(m/60).toFixed(1)+"h":m+"분"}</span></div>`).join("")}</div>`:"";
+  const cb=ck.length?`<h2 style="font-size:15px;margin:16px 0 8px">체크 <small>했어요 일수 / 지난 ${days}일</small></h2><div class="bars">${ck.map(([n,c])=>`<div class="bar"><span class="n">${esc(n)}</span><span class="tr"><span class="fl" style="display:block;width:${c?Math.max(3,c/days*100):0}%;background:#2f7d46"></span></span><span class="v">${c}/${days}</span></div>`).join("")}</div>`:"";
+  $("week").innerHTML=bs+tm+cb;
+}
+function renderSetup(force){
+  const show=force||!API;$("setup").hidden=!show;
+  if(show&&API){$("sUrl").value=API.url;$("sKey").value=API.key}
+}
+function render(){renderStat();renderBar();renderBody();renderChecks();renderHero();renderItems();renderToday();renderWeek()}
+
+/* ---------- events ---------- */
+$("items").addEventListener("click",e=>{
+  const del=e.target.closest("[data-del]");if(del){S.items.splice(+del.dataset.del,1);setConfig();return}
+  const b=e.target.closest(".it");if(!b||S.editing) return;
+  const item=S.items[+b.dataset.i];
+  if(!S.active) return start(item);
+  if(S.active.item===item) return askStop();
+  confirmFor={kind:"switch",item};render();$("bar").scrollIntoView({behavior:"smooth",block:"center"});
+});
+$("bar").addEventListener("click",e=>{
+  const a=e.target.closest("[data-a]");if(!a) return;const k=a.dataset.a;
+  if(k==="x"){confirmFor=null;render()}
+  if(k==="retry") sync();
+  if(k==="sw"){const item=confirmFor.item;stop();start(item)}
+  if(k==="asis") stop();
+  if(k==="del"){confirmFor=null;setActive(null);toast("타이머를 지웠어요")}
+  if(k==="fixend"){const v=$("realEnd").value;if(!v||!S.active) return;const[h,m]=v.split(":").map(Number),st=new Date(S.active.start);let end=new Date(st);end.setHours(h,m,0,0);if(end<st)end.setDate(end.getDate()+1);if(end>new Date())end=new Date();stop(end.getTime())}
+});
+$("stop").addEventListener("click",askStop);
+$("discard").addEventListener("click",()=>{confirmFor={kind:"discard"};render()});
+$("stat").addEventListener("click",()=>API?sync():renderSetup(true));
+$("gear").addEventListener("click",()=>{renderSetup($("setup").hidden);window.scrollTo({top:0,behavior:"smooth"})});
+$("edit").addEventListener("click",()=>{S.editing=!S.editing;render()});
+$("checks").addEventListener("click",e=>{
+  const del=e.target.closest("[data-cdel]");if(del){S.checks.splice(+del.dataset.cdel,1);setConfig();return}
+  const b=e.target.closest("[data-ck]");if(b) setCheck(S.checks[+b.dataset.ck],b.dataset.v);
+});
+$("dPrev").addEventListener("click",()=>{if(S.cday>-6){S.cday--;render()}});
+$("dNext").addEventListener("click",()=>{if(S.cday<0){S.cday++;render()}});
+$("body").addEventListener("click",e=>{
+  const b=e.target.closest("[data-b]");if(!b) return;const now=new Date(),k=b.dataset.b;
+  if(k==="sleep"){const d=new Date(now);if(d.getHours()>=12)d.setDate(d.getDate()+1);setBody("sleep",ymd(d),{B:dt(now)});toast(`취침 ${hm(now)} 기록 · 잘 자요`)}
+  if(k==="wake"){setBody("sleep",ymd(now),{C:dt(now)});toast(`기상 ${hm(now)} 기록했어요`)}
+  if(k==="wt"){const v=parseFloat($("bWt").value);if(!(v>20&&v<200)){toast("몸무게를 숫자로 넣어 주세요");return}$("bWt").blur();setBody("weight",ymd(ckDate()),{B:Math.round(v*100)/100,C:dt(now)});toast(`몸무게 ${v.toFixed(2)}kg 기록했어요`)}
+});
+$("body").addEventListener("change",e=>{
+  const t=e.target;if(t.id!=="bBed"&&t.id!=="bWake") return;
+  const dd=ckDate(),d=ymd(dd),v=t.value,f=t.id==="bBed"?"B":"C";
+  if(!v){setBody("sleep",d,{[f]:""});return}
+  const[h,m]=v.split(":").map(Number),x=new Date(dd);if(f==="B"&&h>=12)x.setDate(x.getDate()-1);x.setHours(h,m,0,0);
+  t.blur();setBody("sleep",d,{[f]:dt(x)});
+});
+$("body").addEventListener("focusout",()=>setTimeout(()=>{if(!$("body").contains(document.activeElement)) renderBody()},50));
+$("addItem").addEventListener("submit",e=>{
+  e.preventDefault();const n=$("newName").value.trim(),t=$("newType").value;
+  if(!n) return;if(S.items.includes(n)||S.checks.includes(n)){toast("이미 있는 항목이에요");return}
+  (t==="check"?S.checks:S.items).push(n);$("newName").value="";setConfig();toast(`${t==="check"?"체크":"타이머"} 항목에 추가했어요`);
+});
+$("mform").addEventListener("submit",e=>{
+  e.preventDefault();const d=$("mDate").value,s=$("mStart").value,en=$("mEnd").value,item=$("mItem").value;if(!d||!s||!en||!item) return;
+  const st=new Date(`${d}T${s}:00`);let et=new Date(`${d}T${en}:00`);if(et<=st)et.setDate(et.getDate()+1);
+  enqueue({type:"timer",date:d,item,start:dt(st),end:dt(et),min:mins(st,et)});$("manual").open=false;toast(`${item} ${fmtMin(mins(st,et))} 추가했어요`);
+});
+$("setupForm").addEventListener("submit",async e=>{
+  e.preventDefault();let url=$("sUrl").value.trim(),key=$("sKey").value.trim();const msg=$("setupMsg");
+  if(url.includes("|")){const p=url.split("|");url=p[0].trim();key=p[1].trim()}
+  if(!/^https:\/\/script\.google\.com\/macros\/s\/.+\/exec$/.test(url)){msg.textContent="URL은 https://script.google.com/macros/s/…/exec 모양이어야 해요.";return}
+  if(!key){msg.textContent="비밀 키를 넣어 주세요.";return}
+  API={url,key};ls.set("rt_api",API);msg.textContent="연결 확인 중…";S.err="";
+  await sync();
+  if(S.err){msg.textContent=S.err}else{msg.textContent="";$("setup").hidden=true;toast("시트와 연결됐어요")}
+});
+document.addEventListener("visibilitychange",()=>{if(!document.hidden){render();sync()}});
+window.addEventListener("online",sync);
+setInterval(tick,1000);
+setInterval(()=>{if(!document.hidden) sync()},60000);
+const hashCfg=new URLSearchParams(location.hash.slice(1));
+if(hashCfg.get("u")&&hashCfg.get("k")){API={url:hashCfg.get("u"),key:hashCfg.get("k")};ls.set("rt_api",API);history.replaceState(null,"",location.pathname)}
+const n=new Date();$("mDate").value=ymd(n);$("mEnd").value=hm(n);
+renderSetup();render();sync();
+if("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(()=>{});
+}
+</script>
+</body>
+</html>
