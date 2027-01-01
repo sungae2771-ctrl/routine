@@ -1,0 +1,128 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex">
+<meta name="referrer" content="no-referrer">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="아기 캘린더">
+<meta name="theme-color" content="#1e3a2d">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" href="icon-180.png">
+<title>아기 캘린더</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700;900&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#f4f8f1,#0f1a15);--card:light-dark(#fff,#16241d);--ink:light-dark(#1f3329,#e3eee6);--mute:light-dark(#5d7268,#9bb0a4);--line:light-dark(#dbe6d6,#26382e);--deep:#1e3a2d;--soft:light-dark(#dcead5,#21382b);--acc:#f26b38;--acc2:light-dark(#b84216,#ff8a5c)}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Noto Sans KR",system-ui,sans-serif;overflow-x:clip;-webkit-tap-highlight-color:transparent;padding-bottom:calc(40px + env(safe-area-inset-bottom))}
+button{font:inherit;color:inherit;cursor:pointer}
+:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+.wrap{max-width:640px;margin:0 auto;padding:0 16px}
+#top{background:var(--deep);color:#f1f7ee;padding-top:env(safe-area-inset-top)}
+#top .wrap{display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:56px}
+#top h1{font-size:18px;font-weight:900;margin:0}
+#top a{color:#b9d2c1;font-size:14px;padding:12px 0}
+.btn{min-height:44px;padding:0 16px;border-radius:22px;border:1px solid var(--line);background:var(--card);font-weight:500;text-decoration:none;color:var(--ink);display:inline-flex;align-items:center}
+.btn.hot{background:var(--acc);border-color:var(--acc);color:#1f1009;font-weight:700}
+#err,#conn{margin-top:16px;background:var(--card);border:1px solid var(--acc);border-radius:16px;padding:14px;display:grid;gap:10px;justify-items:start}
+#conn input{width:100%;min-height:48px;border:1px solid var(--line);border-radius:12px;padding:0 12px;background:var(--bg);color:var(--ink);font-size:16px}
+#form{margin-top:16px;scroll-margin-top:12px}
+.nav{display:flex;align-items:center;justify-content:space-between;margin:26px 0 8px}
+.nav h2{font-size:22px;font-weight:900;margin:0}
+.nav button{width:48px;height:48px;border:0;background:none;font-size:26px;border-radius:50%}
+.nav button:disabled{opacity:.25}
+#cal{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:3px}
+#cal .h{text-align:center;font-size:13px;color:var(--mute);padding:4px 0}
+.d{aspect-ratio:3/4;border:1px solid var(--line);background:var(--card);border-radius:8px;padding:0;position:relative;overflow:hidden;text-align:left;display:block}
+.d .n{position:absolute;left:3px;top:3px;font-size:12px;font-weight:700;min-width:20px;height:20px;line-height:20px;text-align:center;border-radius:10px;z-index:1;font-variant-numeric:tabular-nums}
+.d.sun .n{color:light-dark(#b8351f,#ff9c8a)}.d.sat .n{color:light-dark(#2a62a5,#9cc4f5)}
+.d img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.d.pic .n{background:rgba(255,255,255,.88);color:#1f3329}
+.d .w{position:absolute;left:4px;right:3px;top:25px;bottom:2px;font-size:11px;line-height:1.3;overflow:hidden;word-break:break-all}
+.d.pic .w{top:auto;bottom:0;left:0;right:0;padding:2px 4px;background:rgba(20,30,25,.72);color:#fff;white-space:nowrap}
+.d.today{border:2px solid var(--acc)}.d.sel{box-shadow:0 0 0 3px var(--soft),0 0 0 4px var(--deep)}
+.d:disabled{opacity:.45;cursor:default}
+#list{display:grid;gap:12px;margin-top:20px}
+.e{background:var(--card);border:1px solid var(--line);border-radius:16px;overflow:hidden}
+.e img{display:block;width:100%;max-height:420px;object-fit:contain;background:var(--soft)}
+.e .b{padding:14px}
+.e p{margin:0;font-size:20px;font-weight:700;line-height:1.45;white-space:pre-wrap;overflow-wrap:anywhere}
+.e .note{font-size:15px;font-weight:400;color:var(--mute);margin-top:4px}
+.e .f{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:8px;font-size:14px;color:var(--mute);flex-wrap:wrap}
+.e .f button{min-height:44px;border:0;background:none;padding:0 8px;text-decoration:underline;color:var(--mute)}
+.e .f button.sure{color:var(--acc2);font-weight:700}
+.empty{color:var(--mute);padding:16px;border:1px dashed var(--line);border-radius:16px}
+#share{margin-top:28px;display:flex;gap:8px;flex-wrap:wrap}
+#shareMsg{font-size:14px;color:var(--mute);margin-top:10px;overflow-wrap:anywhere}
+</style>
+</head>
+<body>
+<header id="top"><div class="wrap"><h1>아기 캘린더</h1><a id="back" href="./" hidden>루틴 앱으로</a></div></header>
+<main class="wrap">
+ <form id="conn" hidden><b>초대 링크로 연결해 주세요</b><span>받은 초대 링크를 통째로 붙여 넣으면 돼요.</span><input id="cIn" aria-label="초대 링크" autocomplete="off" placeholder="https://…/baby.html#…"><button class="btn hot">연결하기</button><span id="cMsg" role="status"></span></form>
+ <div id="err" hidden><span id="errT"></span><button class="btn" id="retry">다시 시도</button></div>
+ <div id="form"></div>
+ <div class="nav"><button id="prev" aria-label="이전 달">‹</button><h2 id="mon"></h2><button id="next" aria-label="다음 달">›</button></div>
+ <div id="cal"></div>
+ <div id="list"></div>
+ <div id="share" hidden><button class="btn hot" id="invite">초대 링크 보내기</button><a class="btn" id="sheet" target="_blank" rel="noopener" hidden>구글 시트 열기</a></div>
+ <div id="shareMsg"></div>
+</main>
+<script src="baby-core.js"></script>
+<script>
+{
+const $=id=>document.getElementById(id),{ymd,esc,label}=Baby;
+/* 홈 화면에 추가해도 연결이 이어지도록 주소의 연결 정보는 그대로 둬요 */
+if(location.hash) Baby.connectFrom(location.href);
+let cur=ymd(new Date()).slice(0,7),sel="",sure="",rows=[];
+const form=Baby.mountForm($("form"),{onSave(op){cur=op.date.slice(0,7);sel="";render()}});
+let seq=0;
+async function render(){
+  const my=++seq,r=await Baby.month(cur);if(my!==seq) return;rows=r;
+  const [y,m]=cur.split("-").map(Number),today=ymd(new Date()),first=new Date(y,m-1,1).getDay(),n=new Date(y,m,0).getDate();
+  $("mon").textContent=`${y}년 ${m}월`;$("next").disabled=cur>=today.slice(0,7);
+  let h=[..."일월화수목금토"].map(x=>`<div class="h">${x}</div>`).join("")+"<span></span>".repeat(first);
+  for(let i=1;i<=n;i++){const d=`${cur}-${String(i).padStart(2,"0")}`,a=rows.filter(x=>x.date===d),p=a.find(x=>x.thumb),w=a.filter(x=>x.words).map(x=>x.words).join(" / "),wd=(first+i-1)%7;
+    h+=`<button class="d${p?" pic":""}${d===today?" today":""}${d===sel?" sel":""}${wd===0?" sun":wd===6?" sat":""}" data-d="${d}"${d>today?" disabled":""} aria-label="${label(d)}${a.length?`, 기록 ${a.length}개`:""}"><span class="n">${i}</span>${p?`<img alt="" src="data:image/jpeg;base64,${p.thumb}">`:""}${w?`<span class="w">${esc(w)}</span>`:""}</button>`}
+  $("cal").innerHTML=h;
+  const show=(sel?rows.filter(x=>x.date===sel):rows).slice().reverse();
+  $("list").innerHTML=show.map(x=>`<article class="e">${x.thumb?`<img alt="${label(x.date)} 사진" src="data:image/jpeg;base64,${x.thumb}">`:""}<div class="b">${x.words?`<p>“${esc(x.words)}”</p>`:""}${x.note?`<p class="note">${esc(x.note)}</p>`:""}<div class="f"><span>${label(x.date)} · ${esc(x.who)}${x.pend?" · 저장 대기":""}</span>${x.id?`<span>${sure===x.id?`<button class="sure" data-k="del2" data-id="${esc(x.id)}">정말 삭제</button><button data-k="no">취소</button>`:`<button data-k="edit" data-id="${esc(x.id)}">수정</button><button data-k="del" data-id="${esc(x.id)}">삭제</button>`}</span>`:""}</div></div></article>`).join("")||`<div class="empty">${sel?`${label(sel)} 기록이 없어요. 위에서 남겨 보세요.`:"이 달에 남긴 말이 아직 없어요."}</div>`;
+  chrome();
+}
+function chrome(){
+  const a=Baby.api(),s=Baby.st;
+  $("conn").hidden=!!a;$("err").hidden=!a||!s.err;$("errT").textContent=s.err;
+  let own=false;try{own=!!localStorage.getItem("rt_api")}catch(e){}$("back").hidden=!own;
+  $("share").hidden=!a||!s.inviteKey;$("sheet").hidden=!s.sheetUrl;if(s.sheetUrl) $("sheet").href=s.sheetUrl;
+}
+Baby.onChange(render);
+$("cal").addEventListener("click",e=>{const b=e.target.closest("[data-d]");if(!b) return;const d=b.dataset.d;sel=sel===d?"":d;form.setDate(sel||ymd(new Date()));render()});
+const move=k=>{const [y,m]=cur.split("-").map(Number),d=new Date(y,m-1+k,1);cur=ymd(d).slice(0,7);sel="";render();Baby.sync(cur)};
+$("prev").addEventListener("click",()=>move(-1));$("next").addEventListener("click",()=>move(1));
+$("list").addEventListener("click",e=>{
+  const b=e.target.closest("[data-k]");if(!b) return;const r=rows.find(x=>x.id===b.dataset.id),k=b.dataset.k;
+  if(k==="edit"&&r){form.edit(r);$("form").scrollIntoView({behavior:"smooth"})}
+  if(k==="del"){sure=b.dataset.id;render()}
+  if(k==="no"){sure="";render()}
+  if(k==="del2"&&r){sure="";form.cancelEdit(r.id);Baby.push({type:"del",id:r.id,date:r.date})}
+});
+$("retry").addEventListener("click",()=>Baby.sync(cur));
+$("conn").addEventListener("submit",e=>{e.preventDefault();if(Baby.connectFrom($("cIn").value)){$("cIn").value="";chrome();Baby.sync(cur)}else $("cMsg").textContent="초대 링크가 아니에요. 링크 전체를 복사했는지 확인해 주세요."});
+$("invite").addEventListener("click",async()=>{
+  const url=Baby.inviteLink();if(!url) return;
+  try{if(navigator.share) await navigator.share({title:"아기 캘린더",text:"아기가 한 말, 같이 남겨요",url});else{await navigator.clipboard.writeText(url);$("shareMsg").textContent="초대 링크를 복사했어요."}}
+  catch(e){if(e.name!=="AbortError") $("shareMsg").textContent=url;return}
+  $("shareMsg").textContent+=" 이 링크가 있으면 누구나 아기 기록을 보고 쓸 수 있으니 남편에게만 보내 주세요.";
+});
+document.addEventListener("visibilitychange",()=>{if(!document.hidden) Baby.sync(cur)});
+window.addEventListener("online",()=>Baby.sync(cur));
+render();Baby.sync(cur);
+if("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(()=>{});
+}
+</script>
+</body>
+</html>
