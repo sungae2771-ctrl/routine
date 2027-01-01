@@ -105,7 +105,7 @@ async function shrink(file){
   try{
     const im=await new Promise((ok,no)=>{const i=new Image();i.onload=()=>ok(i);i.onerror=()=>no(new Error("이 사진은 열 수 없어요"));i.src=u});
     const draw=(max,q)=>{const k=Math.min(1,max/Math.max(im.naturalWidth,im.naturalHeight)),c=document.createElement("canvas");c.width=Math.max(1,Math.round(im.naturalWidth*k));c.height=Math.max(1,Math.round(im.naturalHeight*k));const g=c.getContext("2d");g.fillStyle="#fff";g.fillRect(0,0,c.width,c.height);g.drawImage(im,0,0,c.width,c.height);return c.toDataURL("image/jpeg",q).split(",")[1]};
-    const photo=draw(1600,.85);
+    const W=im.naturalWidth,H=im.naturalHeight,photo=draw(Math.min(1600,Math.floor(Math.sqrt(98e4*Math.max(W,H)/Math.min(W,H)))),.85);
     let size=480,q=.75,thumb=draw(size,q);
     while(thumb.length>45000&&size>160){if(q>.5) q-=.1;else size=Math.round(size*.85);thumb=draw(size,q)}   // 시트 한 칸은 5만 자까지
     return {photo,thumb};
