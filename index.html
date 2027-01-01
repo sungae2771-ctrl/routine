@@ -87,6 +87,13 @@ body{padding-bottom:env(safe-area-inset-bottom)}
 .bd .res b{font-size:24px;font-weight:900;color:var(--ink)}
 .bd .wt{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:end}
 .bd small{font-size:12px;color:var(--mute)}.bd small.err{color:var(--acc2);font-weight:700}
+.wa{display:flex;align-items:center;gap:10px}
+.wa .cnt{flex:1}.wa .cnt b{font-size:28px;font-weight:900;font-variant-numeric:tabular-nums}.wa .cnt span{font-size:14px;color:var(--mute);margin-left:6px}
+.wa button{min-width:52px;min-height:52px;border-radius:26px;border:1px solid var(--line);background:var(--bg);font-size:24px;font-weight:700;color:var(--ink)}
+.wa button.plus{min-width:108px;background:#2b7bbd;border-color:#2b7bbd;color:#fff;font-size:17px}
+.cups{display:flex;gap:4px;flex-wrap:wrap;font-size:18px;line-height:1;min-height:18px}
+.lu{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:end}
+.bd input.txt{font-size:16px;font-weight:500}
 #addItem select{min-height:44px;border:1px solid var(--line);border-radius:12px;padding:0 8px;background:var(--card);font-size:16px}
 </style>
 <section>
@@ -158,6 +165,11 @@ ul.log .nm{font-weight:700}
 ul.log .tm{color:var(--mute);font-size:14px;font-variant-numeric:tabular-nums}
 ul.log .mn{grid-row:1/3;grid-column:2;align-self:center;font-weight:900;font-size:18px;font-variant-numeric:tabular-nums}
 ul.log .wait{color:var(--acc2);font-size:13px;font-weight:700}
+ul.log li[data-tid]{cursor:pointer}ul.log .ed{font-size:12px;color:var(--mute);font-weight:400;margin-left:6px}
+ul.log li.edit{grid-template-columns:1fr;gap:10px;background:var(--soft)}
+.tedit{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.tedit label{display:grid;gap:4px;font-size:13px;color:var(--mute)}
+.tedit select,.tedit input{min-height:44px;border:1px solid var(--line);border-radius:12px;padding:0 10px;background:var(--bg);color:var(--ink);font-size:16px}
+.tedit .full{grid-column:1/-1}.tedit .row{display:flex;gap:8px;flex-wrap:wrap}
 .empty{color:var(--mute);font-size:15px;padding:14px;background:var(--card);border:1px dashed var(--line);border-radius:16px}
 </style>
 <section>
@@ -228,7 +240,7 @@ const ls={get(k,f){try{const v=localStorage.getItem(k);return v?JSON.parse(v):f}
 
 let API=ls.get("rt_api",null);
 let S={items:ls.get("rt_items",DEF_ITEMS),checks:ls.get("rt_checks",DEF_CHECKS),active:ls.get("rt_active",null),
-  outbox:ls.get("rt_outbox",[]),data:ls.get("rt_data",{timer:[],check:[],sleep:[],weight:[]}),
+  outbox:ls.get("rt_outbox",[]),data:ls.get("rt_data",{timer:[],check:[],sleep:[],weight:[],memo:[]}),
   cfgDirty:ls.get("rt_cfgdirty",false),editing:false,cday:0,syncing:false,lastOk:ls.get("rt_lastok",""),err:""};
 let confirmFor=null;
 const isDone=v=>v==="done"||/^[ABC]$/.test(v);
@@ -253,7 +265,7 @@ async function sync(){
     if(body.config) S.cfgDirty=false;
     const d=j.data;
     if(d){
-      S.data={timer:d.timer||[],check:d.check||[],sleep:d.sleep||[],weight:d.weight||[]};
+      S.data={timer:d.timer||[],check:d.check||[],sleep:d.sleep||[],weight:d.weight||[],memo:d.memo||[]};
       if(d.config&&!S.cfgDirty){if(Array.isArray(d.config.items))S.items=d.config.items;if(Array.isArray(d.config.checks))S.checks=d.config.checks}
       if(!S.outbox.some(o=>o.type==="active")) S.active=d.active||null;
     }
@@ -266,13 +278,18 @@ async function sync(){
 /* ---------- derived values ---------- */
 const lastOp=(pred)=>{for(let i=S.outbox.length-1;i>=0;i--) if(pred(S.outbox[i])) return S.outbox[i];return null};
 function checkVal(d,item){const o=lastOp(o=>o.type==="check"&&o.date===d&&o.item===item);if(o) return o.v;const r=S.data.check.filter(x=>x.date===d&&x.item===item).pop();return r?r.v:""}
-function bodyVal(kind,d,f){const o=lastOp(o=>o.type===kind&&o.date===d&&f in o.fields);if(o) return {v:o.fields[f],pend:true};const r=S.data[kind].filter(x=>x.date===d).pop();return {v:r?r[f]:"",pend:false}}
+function bodyVal(kind,d,f){const o=lastOp(o=>o.type===kind&&o.date===d&&f in o.fields);if(o) return {v:o.fields[f],pend:true};const r=(S.data[kind]||[]).filter(x=>x.date===d).pop();return {v:r?r[f]:"",pend:false}}
 const tOnly=v=>{if(!v) return "";const m=/(\d{1,2}):(\d{2})(?::\d{2})?$/.exec(String(v).trim());return m?pad(+m[1])+":"+m[2]:""};
 function sleepHours(b,w){b=tOnly(b);w=tOnly(w);if(!b||!w) return null;const[bh,bm]=b.split(":").map(Number),[wh,wm]=w.split(":").map(Number);let m=(wh*60+wm)-(bh*60+bm);if(m<=0)m+=1440;return Math.round(m/6)/10}
 function timerRows(from,to){
-  const rows=S.data.timer.filter(r=>r.date>=from&&r.date<=to).map(r=>({...r}));
-  for(const o of S.outbox) if(o.type==="timer"&&o.date>=from&&o.date<=to) rows.push({date:o.date,item:o.item,s:o.start.slice(11,16),e:o.end.slice(11,16),m:o.min,pend:true});
-  return rows.sort((a,b)=>(a.date+a.s)<(b.date+b.s)?-1:1);
+  const map=new Map();
+  for(const r of S.data.timer) map.set(r.id||("r"+map.size+r.date+r.s),{...r});
+  for(const o of S.outbox){
+    if(o.type==="timer") map.set(o.id,{id:o.id,date:o.date,item:o.item,s:o.start.slice(11,16),e:o.end.slice(11,16),m:o.min,pend:true});
+    if(o.type==="timerEdit"&&map.has(o.tid)) map.set(o.tid,{id:o.tid,date:o.date,item:o.item,s:o.start.slice(11,16),e:o.end.slice(11,16),m:o.min,pend:true});
+    if(o.type==="timerDel") map.delete(o.tid);
+  }
+  return [...map.values()].filter(r=>r.date>=from&&r.date<=to).sort((a,b)=>(a.date+a.s)<(b.date+b.s)?-1:1);
 }
 function ckDate(){const d=new Date();d.setDate(d.getDate()+S.cday);return d}
 
@@ -339,6 +356,7 @@ function renderBody(){
   const el=$("body");if(el.contains(document.activeElement)) return;
   const dd=ckDate(),d=ymd(dd),prev=new Date(dd);prev.setDate(dd.getDate()-1);
   const bed=bodyVal("sleep",d,"B"),wake=bodyVal("sleep",d,"C"),wt=bodyVal("weight",d,"B"),h=sleepHours(bed.v,wake.v);
+  const wa=bodyVal("memo",d,"W"),lu=bodyVal("memo",d,"L"),wn=Math.max(0,Number(wa.v)||0);
   const tn=new Date();tn.setDate(tn.getDate()+1);const tonight=S.cday===0?tOnly(bodyVal("sleep",ymd(tn),"B").v):"";
   el.innerHTML=`<div class="bd">
    <div class="r"><label>취침 (${prev.getMonth()+1}/${prev.getDate()} 밤)<input type="time" id="bBed" value="${esc(tOnly(bed.v))}"></label>
@@ -347,7 +365,15 @@ function renderBody(){
    ${bed.pend||wake.pend?`<small>저장 대기 중 · 연결되면 시트에 들어가요</small>`:""}
    <div class="res"><span>수면 시간${tonight?` · 오늘 밤 취침 ${esc(tonight)} 기록됨`:""}</span><b>${h==null?"–":h+"시간"}</b></div>
    <div class="wt"><label>몸무게 (kg)<input type="number" inputmode="decimal" step="0.01" min="20" max="200" id="bWt" placeholder="예: 54.30" value="${esc(wt.v)}"></label><button class="btn pri" data-b="wt" style="min-height:48px">저장</button></div>
-   ${wt.pend?`<small>저장 대기 중</small>`:""}</div>`;
+   ${wt.pend?`<small>저장 대기 중</small>`:""}</div>
+  <div class="bd">
+   <label style="font-size:13px;color:var(--mute)">💧 물 (한 잔 = 200ml)</label>
+   <div class="wa"><div class="cnt"><b>${wn}잔</b><span>${(wn*200).toLocaleString()}ml</span></div><button data-b="w-" aria-label="한 잔 빼기"${wn?"":" disabled"}>−</button><button class="plus" data-b="w+">+ 한 잔</button></div>
+   <div class="cups" aria-hidden="true">${"💧".repeat(Math.min(wn,12))}${wn>12?` +${wn-12}`:""}</div>
+   ${wa.pend?`<small>저장 대기 중</small>`:""}
+   <form class="lu" id="luForm"><label>🍚 점심 뭐 먹었어요?<input class="txt" id="bLunch" maxlength="100" placeholder="예: 김치찌개, 계란말이" value="${esc(lu.v)}"></label><button class="btn pri" style="min-height:48px">저장</button></form>
+   ${lu.pend?`<small>저장 대기 중</small>`:lu.v?`<small>시트에 저장됨</small>`:""}
+  </div>`;
 }
 function renderChecks(){
   const dd=ckDate(),d=ymd(dd);
@@ -362,7 +388,12 @@ function renderToday(){
   const now=new Date(),d=ymd(now),tr=timerRows(d,d),tot=tr.reduce((s,r)=>s+r.m,0);
   $("todayLbl").textContent=`${now.getMonth()+1}월 ${now.getDate()}일 (${DAYS[now.getDay()]})`;
   $("todayTot").textContent=fmtMin(tot);$("todayCnt").textContent=tr.length?`${tr.length}회 기록`:"";
-  $("todayList").innerHTML=tr.length?`<ul class="log">${tr.map(r=>`<li><span class="nm">${esc(r.item)}</span><span class="mn">${r.m}분</span><span class="tm">${esc(r.s)} – ${esc(r.e)}${r.pend?` · <span class="wait">저장 대기</span>`:""}</span></li>`).join("")}</ul>`:`<div class="empty">아직 오늘 타이머 기록이 없어요.</div>`;
+  const ae=document.activeElement;if(S.editT&&ae&&$("todayList").contains(ae)&&/INPUT|SELECT/.test(ae.tagName)) return;
+  $("todayList").innerHTML=tr.length?`<ul class="log">${tr.map(r=>r.id&&S.editT===r.id?editRow(r):`<li${r.id?` data-tid="${esc(r.id)}"`:""}><span class="nm">${esc(r.item)}${r.id?`<span class="ed">눌러서 수정</span>`:""}</span><span class="mn">${r.m}분</span><span class="tm">${esc(r.s)} – ${esc(r.e)}${r.pend?` · <span class="wait">저장 대기</span>`:""}</span></li>`).join("")}</ul>`:`<div class="empty">아직 오늘 타이머 기록이 없어요.</div>`;
+}
+function editRow(r){
+  const opts=[...new Set([r.item,...S.items])].map(n=>`<option${n===r.item?" selected":""}>${esc(n)}</option>`).join("");
+  return `<li class="edit" data-edit="${esc(r.id)}"><div class="tedit"><label class="full">항목<select id="eItem">${opts}</select></label><label>시작<input type="time" id="eS" value="${esc(r.s)}"></label><label>종료<input type="time" id="eE" value="${esc(r.e)}"></label><div class="row full">${S.delT===r.id?`<button class="btn hot" data-te="delok">정말 삭제</button><button class="btn" data-te="delno">취소</button>`:`<button class="btn pri" data-te="save">저장</button><button class="btn" data-te="del">삭제</button><button class="btn" data-te="cancel">닫기</button>`}</div></div></li>`;
 }
 function renderWeek(){
   const now=new Date(),mon=new Date(now);mon.setDate(now.getDate()-((now.getDay()+6)%7));
@@ -406,6 +437,21 @@ $("bar").addEventListener("click",e=>{
   if(k==="fixend"){const v=$("realEnd").value;if(!v||!S.active) return;const[h,m]=v.split(":").map(Number),st=new Date(S.active.start);let end=new Date(st);end.setHours(h,m,0,0);if(end<st)end.setDate(end.getDate()+1);if(end>new Date())end=new Date();stop(end.getTime())}
 });
 $("stop").addEventListener("click",askStop);
+$("todayList").addEventListener("click",e=>{
+  const b=e.target.closest("[data-te]");
+  if(b){const k=b.dataset.te,id=S.editT,r=timerRows("0000","9999").find(x=>x.id===id);
+    if(k==="cancel"||!r){S.editT=null;S.delT=null;render();return}
+    if(k==="del"){S.delT=id;render();return}
+    if(k==="delno"){S.delT=null;render();return}
+    if(k==="delok"){S.editT=null;S.delT=null;enqueue({type:"timerDel",tid:id});toast("기록을 지웠어요");return}
+    if(k==="save"){const s=$("eS").value,en=$("eE").value,item=$("eItem").value;if(!s||!en){toast("시작·종료 시각을 넣어 주세요");return}
+      const st=new Date(`${r.date}T${s}:00`);let et=new Date(`${r.date}T${en}:00`);if(et<=st)et.setDate(et.getDate()+1);
+      S.editT=null;document.activeElement&&document.activeElement.blur();
+      enqueue({type:"timerEdit",tid:id,date:r.date,item,start:dt(st),end:dt(et),min:mins(st,et)});toast(`${item} ${fmtMin(mins(st,et))}로 고쳤어요`);return}
+    return}
+  const li=e.target.closest("li[data-tid]");if(!li) return;
+  S.editT=li.dataset.tid;S.delT=null;render();
+});
 $("discard").addEventListener("click",()=>{confirmFor={kind:"discard"};render()});
 $("stat").addEventListener("click",()=>API?sync():renderSetup(true));
 $("gear").addEventListener("click",()=>{renderSetup($("setup").hidden);window.scrollTo({top:0,behavior:"smooth"})});
@@ -420,7 +466,15 @@ $("body").addEventListener("click",e=>{
   const b=e.target.closest("[data-b]");if(!b) return;const now=new Date(),k=b.dataset.b;
   if(k==="sleep"){const d=new Date(now);if(d.getHours()>=12)d.setDate(d.getDate()+1);setBody("sleep",ymd(d),{B:dt(now)});toast(`취침 ${hm(now)} 기록 · 잘 자요`)}
   if(k==="wake"){setBody("sleep",ymd(now),{C:dt(now)});toast(`기상 ${hm(now)} 기록했어요`)}
+  if(k==="w+"||k==="w-"){const d=ymd(ckDate()),n=Math.max(0,(Number(bodyVal("memo",d,"W").v)||0)+(k==="w+"?1:-1));
+    if(!S.syncing) S.outbox=S.outbox.filter(o=>!(o.type==="memo"&&o.date===d&&"W" in o.fields&&Object.keys(o.fields).length===1));
+    document.activeElement&&document.activeElement.blur();setBody("memo",d,{W:n});toast(`물 ${n}잔 · ${(n*200).toLocaleString()}ml`);return}
   if(k==="wt"){const v=parseFloat($("bWt").value);if(!(v>20&&v<200)){toast("몸무게를 숫자로 넣어 주세요");return}$("bWt").blur();setBody("weight",ymd(ckDate()),{B:Math.round(v*100)/100,C:dt(now)});toast(`몸무게 ${v.toFixed(2)}kg 기록했어요`)}
+});
+$("body").addEventListener("submit",e=>{
+  if(e.target.id!=="luForm") return;e.preventDefault();
+  const v=$("bLunch").value.trim(),d=ymd(ckDate());$("bLunch").blur();
+  setBody("memo",d,{L:v,T:dt(new Date())});toast(v?`점심: ${v} 저장했어요`:"점심 기록을 지웠어요");
 });
 $("body").addEventListener("change",e=>{
   const t=e.target;if(t.id!=="bBed"&&t.id!=="bWake") return;
