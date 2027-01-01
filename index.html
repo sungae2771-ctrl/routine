@@ -94,12 +94,14 @@ body{padding-bottom:env(safe-area-inset-bottom)}
 .cups{display:flex;gap:4px;flex-wrap:wrap;font-size:18px;line-height:1;min-height:18px}
 .lu{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:end}
 .bd input.txt{font-size:16px;font-weight:500}
+.ck.ren input{min-height:44px;border:1px solid var(--line);border-radius:12px;padding:0 10px;background:var(--bg);color:var(--ink);font-size:16px;font-weight:700}
+#itemRen .ck{margin-top:10px}
 #addItem select{min-height:44px;border:1px solid var(--line);border-radius:12px;padding:0 8px;background:var(--card);font-size:16px}
 </style>
 <section>
  <h2>하루 기록 <span class="dnav"><button id="dPrev" aria-label="이전 날">‹</button><span id="ckDate"></span><button id="dNext" aria-label="다음 날">›</button></span></h2>
  <div id="body"></div>
- <h2 style="font-size:16px;margin-top:18px">체크</h2>
+ <h2 style="font-size:16px;margin-top:18px">체크 <small><button class="btn" id="edit2" style="min-height:36px;font-size:13px">편집</button></small></h2>
  <div id="ckSum"></div>
  <div id="checks"></div>
 </section>
@@ -150,6 +152,7 @@ h2 small{font-size:13px;font-weight:500;color:var(--mute)}
 <section>
  <h2>타이머 <small><button class="btn" id="edit" style="min-height:36px;font-size:13px">편집</button></small></h2>
  <div id="items"></div>
+ <div id="itemRen"></div>
  <form id="addItem" hidden><input id="newName" maxlength="20" placeholder="새 항목 이름"><select id="newType" aria-label="종류"><option value="timer">타이머</option><option value="check">체크</option></select><button class="btn pri">추가</button></form>
 </section>
 
@@ -224,7 +227,7 @@ footer a{color:var(--ink)}
 {
 const DEF_ITEMS=["운동","독서/공부","경제노트","부동산노트"];
 const DEF_CHECKS=["올리브유+레몬","계란","스트레칭","생수1병(출근)","버정 영어(출근)","무매","키즈노트","생수1병(퇴근)","버정 영어(퇴근)"];
-const CHOICE={"스트레칭":["A","B","C"]};
+const DEF_CHOICE={"스트레칭":["A","B","C"]};
 const DONE="done",DIDNT="didn't",LONG_MIN=180;
 const $=id=>document.getElementById(id);
 const pad=n=>String(n).padStart(2,"0");
@@ -243,9 +246,11 @@ let S={items:ls.get("rt_items",DEF_ITEMS),checks:ls.get("rt_checks",DEF_CHECKS),
   outbox:ls.get("rt_outbox",[]),data:ls.get("rt_data",{timer:[],check:[],sleep:[],weight:[],memo:[]}),
   cfgDirty:ls.get("rt_cfgdirty",false),editing:false,cday:0,syncing:false,lastOk:ls.get("rt_lastok",""),err:""};
 let confirmFor=null;
+S.choice=ls.get("rt_choice",DEF_CHOICE);S.ren=null;
+const ch=n=>S.choice[n];
 const isDone=v=>v==="done"||/^[ABC]$/.test(v);
 if(ls.get("rt_ver",1)<2){const NEW=["스트레칭","버정 영어(출근)","버정 영어(퇴근)"];S.checks=DEF_CHECKS.filter(x=>S.checks.includes(x)||NEW.includes(x)).concat(S.checks.filter(x=>!DEF_CHECKS.includes(x)));S.items=S.items.filter(x=>x!=="스트레칭"&&x!=="버정 영어");S.cfgDirty=true;ls.set("rt_ver",2);setTimeout(()=>save(),0)}
-const save=()=>{ls.set("rt_items",S.items);ls.set("rt_checks",S.checks);ls.set("rt_active",S.active);ls.set("rt_outbox",S.outbox);ls.set("rt_data",S.data);ls.set("rt_cfgdirty",S.cfgDirty);ls.set("rt_lastok",S.lastOk)};
+const save=()=>{ls.set("rt_items",S.items);ls.set("rt_checks",S.checks);ls.set("rt_active",S.active);ls.set("rt_outbox",S.outbox);ls.set("rt_data",S.data);ls.set("rt_cfgdirty",S.cfgDirty);ls.set("rt_lastok",S.lastOk);ls.set("rt_choice",S.choice)};
 
 /* ---------- sync with Apps Script ---------- */
 function enqueue(op){op.id=op.id||uid();S.outbox.push(op);save();render();kick()}
@@ -254,7 +259,7 @@ async function sync(){
   if(!API||S.syncing) return;
   S.syncing=true;renderStat();
   const ops=S.outbox.slice(),body={key:API.key,ops,read:true};
-  if(S.cfgDirty) body.config={items:S.items,checks:S.checks};
+  if(S.cfgDirty) body.config={items:S.items,checks:S.checks,choice:S.choice};
   const ctl=new AbortController(),to=setTimeout(()=>ctl.abort(),25000);
   try{
     const r=await fetch(API.url,{method:"POST",headers:{"Content-Type":"text/plain;charset=utf-8"},body:JSON.stringify(body),signal:ctl.signal,redirect:"follow"});
@@ -266,7 +271,7 @@ async function sync(){
     const d=j.data;
     if(d){
       S.data={timer:d.timer||[],check:d.check||[],sleep:d.sleep||[],weight:d.weight||[],memo:d.memo||[]};
-      if(d.config&&!S.cfgDirty){if(Array.isArray(d.config.items))S.items=d.config.items;if(Array.isArray(d.config.checks))S.checks=d.config.checks}
+      if(d.config&&!S.cfgDirty){if(Array.isArray(d.config.items))S.items=d.config.items;if(Array.isArray(d.config.checks))S.checks=d.config.checks;if(d.config.choice&&typeof d.config.choice==="object")S.choice=d.config.choice}
       if(!S.outbox.some(o=>o.type==="active")) S.active=d.active||null;
     }
     S.err="";S.lastOk=hm(new Date());
@@ -348,8 +353,9 @@ function renderItems(){
   const d=ymd(new Date()),per={};
   for(const r of timerRows(d,d)) per[r.item]=(per[r.item]||0)+r.m;
   const a=S.active;
-  $("items").innerHTML=S.items.map((n,i)=>{const on=a&&a.item===n;return `<button class="it${on?" on":""}" data-i="${i}"><b>${esc(n)}</b><span>${on?"진행 중":per[n]?`오늘 ${fmtMin(per[n])}`:"오늘 기록 없음"}</span>${S.editing?`<span class="x" data-del="${i}" role="button" aria-label="${esc(n)} 삭제">×</span>`:""}</button>`}).join("");
-  $("addItem").hidden=!S.editing;$("edit").textContent=S.editing?"완료":"편집";
+  $("items").innerHTML=S.items.map((n,i)=>{const on=a&&a.item===n;return `<button class="it${on?" on":""}" data-i="${i}"><b>${esc(n)}</b><span>${S.editing?"✎ 눌러서 이름 바꾸기":on?"진행 중":per[n]?`오늘 ${fmtMin(per[n])}`:"오늘 기록 없음"}</span>${S.editing?`<span class="x" data-del="${i}" role="button" aria-label="${esc(n)} 삭제">×</span>`:""}</button>`}).join("");
+  renderItemRen();
+  $("addItem").hidden=!S.editing;$("edit").textContent=$("edit2").textContent=S.editing?"완료":"편집";
   $("mItem").innerHTML=S.items.map(n=>`<option>${esc(n)}</option>`).join("");
 }
 function renderBody(){
@@ -380,9 +386,34 @@ function renderChecks(){
   $("ckDate").textContent=(S.cday===0?"오늘 ":S.cday===-1?"어제 ":"")+`${dd.getMonth()+1}/${dd.getDate()} (${DAYS[dd.getDay()]})`;
   $("dPrev").disabled=S.cday<=-6;$("dNext").disabled=S.cday>=0;
   let nd=0;
+  const ae=document.activeElement;if(S.ren&&ae&&ae.id==="renIn"&&$("checks").contains(ae)) return;
   $("checks").innerHTML=S.checks.map((n,i)=>{const v=checkVal(d,n),pend=!!lastOp(o=>o.type==="check"&&o.date===d&&o.item===n);if(isDone(v))nd++;
-    return `<div class="ck${isDone(v)?" done":""}${CHOICE[n]?" multi":""}"><span><b>${esc(n)}</b><small>${pend?"저장 대기 중":v?`시트에 ${v}`:"아직 안 눌렀어요"}</small></span>${CHOICE[n]?CHOICE[n].map(o=>`<button class="y c${v===o?" sel":""}" data-ck="${i}" data-v="${o}" aria-pressed="${v===o}">${o}</button>`).join(""):`<button class="y${v===DONE?" sel":""}" data-ck="${i}" data-v="${DONE}" aria-pressed="${v===DONE}">했어요</button>`}<button class="n${v===DIDNT?" sel":""}" data-ck="${i}" data-v="${DIDNT}" aria-pressed="${v===DIDNT}">못 했어요</button>${S.editing?`<button class="x" data-cdel="${i}" aria-label="${esc(n)} 삭제">×</button>`:""}</div>`}).join("")||`<div class="empty">편집에서 체크 항목을 추가해 보세요.</div>`;
+    if(S.ren&&S.ren.kind==="check"&&S.ren.i===i) return renBox(n);
+    if(S.editing) return `<div class="ck" style="padding-right:30px"><span><b>${esc(n)}</b><small>${ch(n)?"선택형 ("+ch(n).join("/")+")":"했어요/못 했어요"}</small></span><button class="btn" data-cren="${i}">✎ 이름 바꾸기</button><button class="x" data-cdel="${i}" aria-label="${esc(n)} 삭제">×</button></div>`;
+    return `<div class="ck${isDone(v)?" done":""}${ch(n)?" multi":""}"><span><b>${esc(n)}</b><small>${pend?"저장 대기 중":v?`시트에 ${v}`:"아직 안 눌렀어요"}</small></span>${ch(n)?ch(n).map(o=>`<button class="y c${v===o?" sel":""}" data-ck="${i}" data-v="${o}" aria-pressed="${v===o}">${o}</button>`).join(""):`<button class="y${v===DONE?" sel":""}" data-ck="${i}" data-v="${DONE}" aria-pressed="${v===DONE}">했어요</button>`}<button class="n${v===DIDNT?" sel":""}" data-ck="${i}" data-v="${DIDNT}" aria-pressed="${v===DIDNT}">못 했어요</button>${S.editing?`<button class="x" data-cdel="${i}" aria-label="${esc(n)} 삭제">×</button>`:""}</div>`}).join("")||`<div class="empty">편집에서 체크 항목을 추가해 보세요.</div>`;
   $("ckSum").innerHTML=S.checks.length?`<b>${nd}</b> / ${S.checks.length} 했어요`:"";
+}
+function renBox(n){
+  return `<form class="ck ren" id="renForm"><label style="flex:1 1 100%;font-size:13px;color:var(--mute);display:grid;gap:4px">새 이름 <small style="font-size:12px">바꾸면 시트의 지난 기록과 월별 루틴 표 항목 이름도 같이 바뀌어요</small><input id="renIn" maxlength="20" value="${esc(n)}"></label><button class="btn pri">저장</button><button class="btn" type="button" data-rc="1">취소</button></form>`;
+}
+function renderItemRen(){
+  const el=$("itemRen"),r=S.ren;if(!el) return;
+  if(!(r&&r.kind==="timer"&&S.items[r.i]!=null)){el.innerHTML="";return}
+  const ae=document.activeElement;if(ae&&ae.id==="renIn"&&el.contains(ae)) return;
+  el.innerHTML=renBox(S.items[r.i]);
+}
+function renameItem(kind,from,to){
+  to=to.trim();if(!to||to===from){S.ren=null;render();return}
+  if(S.items.includes(to)||S.checks.includes(to)){toast("이미 있는 이름이에요");return}
+  const list=kind==="check"?S.checks:S.items,i=list.indexOf(from);if(i<0){S.ren=null;render();return}
+  list[i]=to;
+  if(S.choice[from]){S.choice[to]=S.choice[from];delete S.choice[from]}
+  const key=kind==="check"?"check":"timer";
+  for(const r of S.data[key]||[]) if(r.item===from) r.item=to;
+  for(const o of S.outbox) if(o.item===from&&(kind==="check"?o.type==="check":/^timer/.test(o.type))) o.item=to;
+  if(kind==="timer"&&S.active&&S.active.item===from){S.active={...S.active,item:to};S.outbox.push({type:"active",v:S.active,id:uid()})}
+  S.ren=null;document.activeElement&&document.activeElement.blur();
+  S.cfgDirty=true;enqueue({type:"rename",kind,from,to});toast(`「${from}」 → 「${to}」로 바꿨어요`);
 }
 function renderToday(){
   const now=new Date(),d=ymd(now),tr=timerRows(d,d),tot=tr.reduce((s,r)=>s+r.m,0);
@@ -420,8 +451,9 @@ function render(){renderStat();renderBar();renderBody();renderChecks();renderHer
 
 /* ---------- events ---------- */
 $("items").addEventListener("click",e=>{
-  const del=e.target.closest("[data-del]");if(del){S.items.splice(+del.dataset.del,1);setConfig();return}
-  const b=e.target.closest(".it");if(!b||S.editing) return;
+  const del=e.target.closest("[data-del]");if(del){e.stopPropagation();S.items.splice(+del.dataset.del,1);S.ren=null;setConfig();return}
+  const b=e.target.closest(".it");if(!b) return;
+  if(S.editing){S.ren={kind:"timer",i:+b.dataset.i};render();setTimeout(()=>{const x=$("renIn");if(x){x.focus();x.select()}},50);return}
   const item=S.items[+b.dataset.i];
   if(!S.active) return start(item);
   if(S.active.item===item) return askStop();
@@ -455,9 +487,17 @@ $("todayList").addEventListener("click",e=>{
 $("discard").addEventListener("click",()=>{confirmFor={kind:"discard"};render()});
 $("stat").addEventListener("click",()=>API?sync():renderSetup(true));
 $("gear").addEventListener("click",()=>{renderSetup($("setup").hidden);window.scrollTo({top:0,behavior:"smooth"})});
-$("edit").addEventListener("click",()=>{S.editing=!S.editing;render()});
+$("edit").addEventListener("click",()=>{S.editing=!S.editing;S.ren=null;render()});
+$("edit2").addEventListener("click",()=>{S.editing=!S.editing;S.ren=null;render()});
+function onRen(e){
+  if(e.type==="click"){const c=e.target.closest("[data-rc]");if(c){S.ren=null;render()}return}
+  if(e.target.id!=="renForm") return;e.preventDefault();const r=S.ren;if(!r) return;
+  const list=r.kind==="check"?S.checks:S.items;renameItem(r.kind,list[r.i],$("renIn").value);
+}
+for(const id of ["checks","itemRen"]){$(id).addEventListener("submit",onRen);$(id).addEventListener("click",onRen)}
 $("checks").addEventListener("click",e=>{
-  const del=e.target.closest("[data-cdel]");if(del){S.checks.splice(+del.dataset.cdel,1);setConfig();return}
+  const del=e.target.closest("[data-cdel]");if(del){S.checks.splice(+del.dataset.cdel,1);S.ren=null;setConfig();return}
+  const rn=e.target.closest("[data-cren]");if(rn){S.ren={kind:"check",i:+rn.dataset.cren};render();setTimeout(()=>{const x=$("renIn");if(x){x.focus();x.select()}},50);return}
   const b=e.target.closest("[data-ck]");if(b) setCheck(S.checks[+b.dataset.ck],b.dataset.v);
 });
 $("dPrev").addEventListener("click",()=>{if(S.cday>-6){S.cday--;render()}});
