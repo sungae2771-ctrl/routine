@@ -101,6 +101,8 @@ body{padding-bottom:env(safe-area-inset-bottom)}
 <section>
  <h2>하루 기록 <span class="dnav"><button id="dPrev" aria-label="이전 날">‹</button><span id="ckDate"></span><button id="dNext" aria-label="다음 날">›</button></span></h2>
  <div id="body"></div>
+ <h2 style="font-size:16px;margin-top:18px">아기가 한 말</h2>
+ <div id="babyForm"></div>
  <h2 style="font-size:16px;margin-top:18px">체크 <small><button class="btn" id="edit2" style="min-height:36px;font-size:13px">편집</button></small></h2>
  <div id="ckSum"></div>
  <div id="checks"></div>
@@ -222,6 +224,8 @@ footer a{color:var(--ink)}
  기록은 구글 시트 「2027년 루틴달성표」의 <b>타이머기록</b> 탭에 쌓이고, <b>시간요약</b> 탭에서 달별·날짜별 합계를 볼 수 있어요. 취침·기상은 <b>수면기록</b>, 몸무게는 <b>몸무게기록</b> 탭에 들어가고 12월 루틴 탭의 기상·몸무게·전날 취침 칸에도 자동으로 보여요. 체크는 <b>체크기록</b> 탭에 done / didn't로 들어가고 <b>체크요약</b> 탭에 달성률이 나와요. 같은 날 다시 누르면 그 줄이 고쳐져요. 종료 시각이 자정을 넘겨도 시작한 날짜로 기록돼요.
 </footer>
 </main>
+
+<script src="baby-core.js"></script>
 
 <script>
 {
@@ -381,7 +385,8 @@ function renderBody(){
    ${lu.pend?`<small>저장 대기 중</small>`:lu.v?`<small>시트에 저장됨</small>`:""}
   </div>`;
 }
-function renderChecks(){
+const babyForm=Baby.mountForm($("babyForm"),{link:true,list:true});
+function renderChecks(){babyForm.setDate(ymd(ckDate()));
   const dd=ckDate(),d=ymd(dd);
   $("ckDate").textContent=(S.cday===0?"오늘 ":S.cday===-1?"어제 ":"")+`${dd.getMonth()+1}/${dd.getDate()} (${DAYS[dd.getDay()]})`;
   $("dPrev").disabled=S.cday<=-6;$("dNext").disabled=S.cday>=0;
@@ -545,14 +550,15 @@ $("setupForm").addEventListener("submit",async e=>{
   if(S.err){msg.textContent=S.err}else{msg.textContent="";$("setup").hidden=true;toast("시트와 연결됐어요")}
 });
 $("pasteBtn").addEventListener("click",async()=>{try{const t=await navigator.clipboard.readText();if(!t){$("setupMsg").textContent="복사된 내용이 없어요. 시트에서 연결 코드를 먼저 복사해 주세요.";return}$("sUrl").value=t.trim();$("sKey").value="";$("setupForm").requestSubmit()}catch(e){$("setupMsg").textContent="붙여넣기를 허용해 주세요. 안 되면 위 칸을 길게 눌러 붙여넣기 해 주세요."}});
-document.addEventListener("visibilitychange",()=>{if(!document.hidden){render();sync()}});
-window.addEventListener("online",sync);
+document.addEventListener("visibilitychange",()=>{if(!document.hidden){render();sync();babySync()}});
+const babySync=()=>Baby.sync(ymd(ckDate()).slice(0,7));
+window.addEventListener("online",()=>{sync();babySync()});
 setInterval(tick,1000);
 setInterval(()=>{if(!document.hidden) sync()},60000);
 const hashCfg=new URLSearchParams(location.hash.slice(1));
 if(hashCfg.get("u")&&hashCfg.get("k")){API={url:hashCfg.get("u"),key:hashCfg.get("k")};ls.set("rt_api",API);history.replaceState(null,"",location.pathname)}
 const n=new Date();$("mDate").value=ymd(n);$("mEnd").value=hm(n);
-renderSetup();render();sync();
+renderSetup();render();sync();babySync();
 if("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(()=>{});
 }
 </script>
